@@ -10,25 +10,24 @@ export class TernaryNet {
     this.hiddenAct = new Int32Array(3);
     this.outputAct = 0;
     this.epoch = 0;
-    this.lr = 160;                       // 0.625 in Q8.8 to overcome >> 8 gradient truncation
+    this.lr = 160;                       // 0.625 in Q8.8
 
-
-    this.resetDeterministic(42);
+    this.resetDeterministic(1);
   }
 
   // Deterministic SplitMix-style integer PRNG (zero Math.random floats)
-  resetDeterministic(seed = 42) {
+  resetDeterministic(seed = 1) {
     let s = seed | 0;
     const nextInt = () => {
       s = (s + 0x9e3779b9) | 0;
       let t = Math.imul(s ^ (s >>> 16), 0x85ebca6b);
       t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35);
-      return ((t ^ (t >>> 16)) % 256); // -255..255 in Q8.8
+      return ((t ^ (t >>> 16)) % 512); // -511..511 in Q8.8
     };
 
     for (let i = 0; i < 6; i++) this.wIH[i] = nextInt();
     for (let i = 0; i < 3; i++) {
-      this.bH[i] = (i - 1) * 64; // Spread hidden thresholds (-64, 0, +64) for XOR/XNOR symmetry breaking
+      this.bH[i] = 0;
       this.wHO[i] = nextInt();
     }
 
@@ -69,7 +68,8 @@ export class TernaryNet {
       const sample = dataset[s];
       const pred = this.forward(sample.in, false);
       const error = sample.out - pred;
-      const dOut = mulFixed(error, dSigmoidFixed(pred));
+      // Shift error << 2 before multiplying by dSigmoid so >> 8 doesn't truncate small gradients
+      const dOut = mulFixed(error << 2, dSigmoidFixed(pred));
 
       for (let h = 0; h < 3; h++) {
         const dHidden = mulFixed(
@@ -78,20 +78,20 @@ export class TernaryNet {
         );
         this.wHO[h] = clampInt(
           this.wHO[h] + mulFixed(this.lr, mulFixed(dOut, this.hiddenAct[h])),
-          -1024,
-          1024
+          -2048,
+          2048
         );
         for (let i = 0; i < 2; i++) {
           const idx = h * 2 + i;
           this.wIH[idx] = clampInt(
             this.wIH[idx] + mulFixed(this.lr, mulFixed(dHidden, sample.in[i])),
-            -1024,
-            1024
+            -2048,
+            2048
           );
         }
-        this.bH[h] = clampInt(this.bH[h] + mulFixed(this.lr, dHidden), -1024, 1024);
+        this.bH[h] = clampInt(this.bH[h] + mulFixed(this.lr, dHidden), -2048, 2048);
       }
-      this.bO = clampInt(this.bO + mulFixed(this.lr, dOut), -1024, 1024);
+      this.bO = clampInt(this.bO + mulFixed(this.lr, dOut), -2048, 2048);
     }
     this.epoch++;
   }
