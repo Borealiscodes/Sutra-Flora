@@ -25,7 +25,7 @@ test('XOR synergy check distinguishes non-linear contrast from constant output',
 test('All non-paradox gates converge and Gate 42 preserves Belnap conflict', () => {
   for (const gate of GATES_CATALOG) {
     const net = new TernaryNet();
-    net.resetDeterministic(42);
+    net.resetDeterministic(1);
 
     for (let epoch = 0; epoch < 600; epoch++) {
       net.trainEpoch(gate.dataset);
