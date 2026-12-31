@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sutra-Flora — Zero-Float Neural Morphogenesis</title>
+  <style>
+    :root {
+      --bg: #0f1316;
+      --panel: #161c21;
+      --border: #263038;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6fd1b5;
+      --warn: #d49a5a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    header {
+      text-align: center;
+      max-width: 760px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 6px 0;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    p.subtitle {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      max-width: 960px;
+      width: 100%;
+    }
+    @media (max-width: 820px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .canvas-card, .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    canvas {
+      width: 100%;
+      height: 440px;
+      display: block;
+      background: #0b0e11;
+      border-radius: 6px;
+      border: 1px solid #1f272e;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    select, button {
+      background: #1e262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+    button.active {
+      background: rgba(111, 209, 181, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .stat-box {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+    .stat-label { color: var(--muted); font-size: 0.75rem; }
+    .stat-val { font-size: 0.95rem; margin-top: 3px; font-weight: 600; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-top: 8px;
+    }
+    th, td {
+      padding: 5px 4px;
+      border-bottom: 1px solid #202830;
+      text-align: center;
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .ok { color: var(--accent); }
+    .conflict { color: var(--warn); }
+    .gate-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.4;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌿⚖ Sutra-Flora — Zero-Float Neural Morphogenesis</h1>
+    <p class="subtitle">Q8.8 Integer &amp; Balanced Ternary {-1, 0, +1} Network · Belnap Four-Valued Logic Garden</p>
+  </header>
+
+  <main class="workspace">
+    <section class="canvas-card">
+      <canvas id="gardenCanvas" width="600" height="440"></canvas>
+      <div class="controls-row">
+        <select id="gateSelect" aria-label="Select Logic Gate"></select>
+        <button id="toggleInA">Input A: 0</button>
+        <button id="toggleInB">Input B: 0</button>
+        <button id="toggleTernary">Weights: Q8.8 Smooth</button>
+        <button id="toggleAudio">Chime: Off</button>
+        <button id="resetBtn">Reset Seed</button>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="stat-box">
+        <div class="stat-label">BELNAP LATTICE STATE</div>
+        <div class="stat-val" id="belnapStatus">UNSUPPORTED (0,0)</div>
+        <div class="gate-desc" id="gateDesc"></div>
+      </div>
+
+      <div class="stat-box">
+        <div class="stat-label">INTEGER TELEMETRY (FP_OPS = 0)</div>
+        <div class="stat-val" id="epochStatus">Epoch: 0 · Mean Err: 0/256</div>
+        <div class="gate-desc" id="probeStatus">Probe Output: 0 / 256</div>
+      </div>
+
+      <div>
+        <div class="stat-label">TRUTH TABLE CONVERGENCE (Q8.8)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>In (A,B)</th>
+              <th>Target</th>
+              <th>Pred</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody id="truthBody"></tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import { ONE } from './src/engine/fixed_math.js';
+    import { TernaryNet } from './src/engine/ternary_net.js';
+    import { GATES_CATALOG } from './src/puzzles/gates_catalog.js';
+    import { evaluateGate } from './src/puzzles/validator.js';
+    import { drawPhyllotaxis } from './src/art/phyllotaxis.js';
+    import { drawDendrites } from './src/art/dendrites.js';
+    import { getBelnapPalette } from './src/art/palette.js';
+    import { QuantChime } from './src/audio/quant_chime.js';
+
+    const canvas = document.getElementById('gardenCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const gateSelect = document.getElementById('gateSelect');
+    const toggleInABtn = document.getElementById('toggleInA');
+    const toggleInBBtn = document.getElementById('toggleInB');
+    const toggleTernaryBtn = document.getElementById('toggleTernary');
+    const toggleAudioBtn = document.getElementById('toggleAudio');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const belnapStatus = document.getElementById('belnapStatus');
+    const gateDesc = document.getElementById('gateDesc');
+    const epochStatus = document.getElementById('epochStatus');
+    const probeStatus = document.getElementById('probeStatus');
+    const truthBody = document.getElementById('truthBody');
+
+    const net = new TernaryNet();
+    const chime = new QuantChime();
+
+    let currentGate = GATES_CATALOG[2]; // Start on XOR Synergy
+    let probeInput = [0, ONE];
+    let useTernary = false;
+    let seedCounter = 42;
+    let lastSolvedState = false;
+
+    // Populate gate selector
+    GATES_CATALOG.forEach((gate, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = gate.title;
+      if (gate.id === currentGate.id) opt.selected = true;
+      gateSelect.appendChild(opt);
+    });
+
+    function selectGate(idx) {
+      currentGate = GATES_CATALOG[idx];
+      gateDesc.textContent = currentGate.description;
+      lastSolvedState = false;
+      net.resetDeterministic(seedCounter);
+    }
+
+    gateSelect.addEventListener('change', (e) => selectGate(Number(e.target.value)));
+
+    toggleInABtn.addEventListener('click', () => {
+      probeInput[0] = probeInput[0] === 0 ? ONE : 0;
+      toggleInABtn.textContent = `Input A: ${probeInput[0] ? 1 : 0}`;
+      toggleInABtn.classList.toggle('active', probeInput[0] > 0);
+    });
+
+    toggleInBBtn.addEventListener('click', () => {
+      probeInput[1] = probeInput[1] === 0 ? ONE : 0;
+      toggleInBBtn.textContent = `Input B: ${probeInput[1] ? 1 : 0}`;
+      toggleInBBtn.classList.toggle('active', probeInput[1] > 0);
+    });
+
+    toggleTernaryBtn.addEventListener('click', () => {
+      useTernary = !useTernary;
+      toggleTernaryBtn.textContent = useTernary ? 'Weights: Ternary {-1,0,+1}' : 'Weights: Q8.8 Smooth';
+      toggleTernaryBtn.classList.toggle('active', useTernary);
+    });
+
+    toggleAudioBtn.addEventListener('click', () => {
+      const on = chime.toggle();
+      toggleAudioBtn.textContent = on ? 'Chime: On' : 'Chime: Off';
+      toggleAudioBtn.classList.toggle('active', on);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      seedCounter += 7;
+      lastSolvedState = false;
+      net.resetDeterministic(seedCounter);
+    });
+
+    function drawNetworkOverlay(evalResult) {
+      const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
+      const inPos = [{ x: 65, y: 165 }, { x: 65, y: 275 }];
+      const hidPos = [{ x: 165, y: 120 }, { x: 165, y: 220 }, { x: 165, y: 320 }];
+      const outPos = { x: 255, y: 220 };
+
+      // Draw subtle neural edges
+      for (let h = 0; h < 3; h++) {
+        for (let i = 0; i < 2; i++) {
+          const rawW = net.wIH[h * 2 + i];
+          const w = useTernary ? net.quantizeTernary(rawW) : rawW;
+          ctx.beginPath();
+          ctx.moveTo(inPos[i].x, inPos[i].y);
+          ctx.lineTo(hidPos[h].x, hidPos[h].y);
+          ctx.strokeStyle = w >= 0 ? 'rgba(111, 209, 181, 0.25)' : 'rgba(212, 154, 90, 0.25)';
+          ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(w) >> 6));
+          ctx.stroke();
+        }
+        const rawHO = net.wHO[h];
+        const wHO = useTernary ? net.quantizeTernary(rawHO) : rawHO;
+        ctx.beginPath();
+        ctx.moveTo(hidPos[h].x, hidPos[h].y);
+        ctx.lineTo(outPos.x, outPos.y);
+        ctx.strokeStyle = wHO >= 0 ? 'rgba(111, 209, 181, 0.30)' : 'rgba(212, 154, 90, 0.30)';
+        ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(wHO) >> 6));
+        ctx.stroke();
+      }
+
+      // Draw neuron nodes with raw Q8.8 integer values
+      const drawNode = (x, y, val, label) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = '#12171c';
+        ctx.fill();
+        ctx.strokeStyle = palette.glow;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(val), x, y + 3);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(label, x, y - 22);
+      };
+
+      inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput[i], `In${i}`));
+      hidPos.forEach((p, h) => drawNode(p.x, p.y, net.hiddenAct[h], `H${h}`));
+      drawNode(outPos.x, outPos.y, net.outputAct, 'Out');
+    }
+
+
+    function updateSidebar(evalResult) {
+      belnapStatus.textContent = evalResult.belnapLabel;
+      belnapStatus.className = 'stat-val ' + (evalResult.solved ? 'ok' : currentGate.isParadox ? 'conflict' : '');
+      epochStatus.textContent = `Epoch: ${net.epoch} · Mean Err: ${evalResult.meanError}/256`;
+      probeStatus.textContent = `Probe [${probeInput[0] ? 1 : 0}, ${probeInput[1] ? 1 : 0}] → ${net.outputAct} / 256`;
+
+      truthBody.innerHTML = evalResult.rows.map((r) => {
+        const inStr = `${r.input[0] ? 1 : 0},${r.input[1] ? 1 : 0}`;
+        const cls = r.matched ? 'ok' : 'conflict';
+        return `
+          <tr>
+            <td>${inStr}</td>
+            <td>${r.target}</td>
+            <td>${r.prediction}</td>
+            <td class="${cls}">${r.matched ? '✓' : '…'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function frame() {
+      // Train 8 integer epochs per frame until converged
+      for (let i = 0; i < 8; i++) {
+        net.trainEpoch(currentGate.dataset);
+      }
+
+      const evalResult = evaluateGate(net, currentGate, useTernary);
+      const probeOut = net.forward(probeInput, useTernary);
+
+      if (evalResult.solved && !lastSolvedState) {
+        lastSolvedState = true;
+        chime.playResolution(probeOut, false);
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Render calming botanical art on the right side of the canvas
+      const artCenterX = 435;
+      const artCenterY = 220;
+      if (currentGate.floraStyle === 'dendrite') {
+        drawDendrites(ctx, artCenterX, artCenterY, net, evalResult);
+      } else {
+        drawPhyllotaxis(ctx, artCenterX, artCenterY, net, evalResult, currentGate.floraStyle);
+      }
+
+      // Render live integer neural network topology on the left
+      drawNetworkOverlay(evalResult);
+
+      if (net.epoch % 8 === 0) {
+        updateSidebar(evalResult);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // Initialize UI
+    toggleInBBtn.classList.add('active');
+    toggleInBBtn.textContent = 'Input B: 1';
+    gateDesc.textContent = currentGate.description;
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
