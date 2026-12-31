@@ -24,9 +24,10 @@ export function sigmoidFixed(x) {
   return (x >> 3) + HALF;
 }
 
-// Integer derivative approximation: y * (1 - y)
+// Integer derivative approximation with straight-through floor (prevents dead Q8.8 units)
 export function dSigmoidFixed(y) {
-  return mulFixed(y, ONE - y);
+  const grad = mulFixed(y, ONE - y);
+  return grad < 16 ? 16 : grad;
 }
 
 // Integer square root (floor) for radial/dendritic scaling without Math.sqrt
