@@ -26,11 +26,12 @@ export class TernaryNet {
       return ((t ^ (t >>> 16)) % 256); // -255..255 in Q8.8
     };
 
-    for (let i = 0; i < 6; i++) this.wIH[i] = nextInt();
+        for (let i = 0; i < 6; i++) this.wIH[i] = nextInt();
     for (let i = 0; i < 3; i++) {
-      this.bH[i] = 0;
+      this.bH[i] = (i - 1) * 64; // Spread hidden thresholds (-64, 0, +64) for XOR/XNOR symmetry breaking
       this.wHO[i] = nextInt();
     }
+
     this.bO = 0;
     this.epoch = 0;
   }
