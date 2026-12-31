@@ -170,164 +170,527 @@
     </aside>
   </main>
 
-  <script type="module">
-    import { ONE } from './src/engine/fixed_math.js';
-    import { TernaryNet } from './src/engine/ternary_net.js';
-    import { GATES_CATALOG } from './src/puzzles/gates_catalog.js';
-    import { evaluateGate } from './src/puzzles/validator.js';
-    import { drawPhyllotaxis } from './src/art/phyllotaxis.js';
-    import { drawDendrites } from './src/art/dendrites.js';
-    import { getBelnapPalette } from './src/art/palette.js';
-    import { QuantChime } from './src/audio/quant_chime.js';
+  <script>
+    // === 1. Zero-Float Q8.8 Fixed-Point Math ===
+    const SHIFT = 8;
+    const ONE = 1 << SHIFT;          // 256
+    const HALF = ONE >> 1;           // 128
+    const FOUR = ONE << 2;           // 1024
+    const NEG_FOUR = -FOUR;          // -1024
+    const ZERO_PAIR = Object.freeze([0 | 0, 0 | 0]);
 
-    const canvas = document.getElementById('gardenCanvas');
-    const ctx = canvas.getContext('2d');
-
-    const gateSelect = document.getElementById('gateSelect');
-    const toggleInABtn = document.getElementById('toggleInA');
-    const toggleInBBtn = document.getElementById('toggleInB');
-    const toggleTernaryBtn = document.getElementById('toggleTernary');
-    const toggleAudioBtn = document.getElementById('toggleAudio');
-    const resetBtn = document.getElementById('resetBtn');
-
-    const belnapStatus = document.getElementById('belnapStatus');
-    const gateDesc = document.getElementById('gateDesc');
-    const epochStatus = document.getElementById('epochStatus');
-    const probeStatus = document.getElementById('probeStatus');
-    const truthBody = document.getElementById('truthBody');
-
-    const net = new TernaryNet();
-    const chime = new QuantChime();
-
-    let currentGate = GATES_CATALOG[2]; // Start on XOR Synergy
-    let probeInput = [0, ONE];
-    let useTernary = false;
-    let seedCounter = 42;
-    let lastSolvedState = false;
-
-    // Populate gate selector
-    GATES_CATALOG.forEach((gate, idx) => {
-      const opt = document.createElement('option');
-      opt.value = idx;
-      opt.textContent = gate.title;
-      if (gate.id === currentGate.id) opt.selected = true;
-      gateSelect.appendChild(opt);
-    });
-
-    function selectGate(idx) {
-      currentGate = GATES_CATALOG[idx];
-      gateDesc.textContent = currentGate.description;
-      lastSolvedState = false;
-      net.resetDeterministic(seedCounter);
+    function mulFixed(a, b) {
+      return (a * b) >> SHIFT;
     }
 
-    gateSelect.addEventListener('change', (e) => selectGate(Number(e.target.value)));
+    function clampInt(x, minVal, maxVal) {
+      if (x < minVal) return minVal;
+      if (x > maxVal) return maxVal;
+      return x;
+    }
 
-    toggleInABtn.addEventListener('click', () => {
-      probeInput[0] = probeInput[0] === 0 ? ONE : 0;
-      toggleInABtn.textContent = `Input A: ${probeInput[0] ? 1 : 0}`;
-      toggleInABtn.classList.toggle('active', probeInput[0] > 0);
+    function sigmoidFixed(x) {
+      if (x <= NEG_FOUR) return 0;
+      if (x >= FOUR) return ONE;
+      return (x >> 3) + HALF;
+    }
+
+    function dSigmoidFixed(y) {
+      return mulFixed(y, ONE - y);
+    }
+
+    function isqrt(n) {
+      if (n <= 0) return 0;
+      let x = n;
+      let y = (x + 1) >> 1;
+      while (y < x) {
+        x = y;
+        y = (x + ((n / x) | 0)) >> 1;
+      }
+      return x;
+    }
+
+    // === 2. Belnap Four-Valued Lattice ===
+    const BELNAP = Object.freeze({
+      UNSUPPORTED:  Object.freeze([0 | 0, 0 | 0]),
+      ENTAILED:     Object.freeze([1, 0]),
+      CONTRADICTED: Object.freeze([0, 1]),
+      CONFLICTED:   Object.freeze([1, 1])
     });
 
-    toggleInBBtn.addEventListener('click', () => {
-      probeInput[1] = probeInput[1] === 0 ? ONE : 0;
-      toggleInBBtn.textContent = `Input B: ${probeInput[1] ? 1 : 0}`;
-      toggleInBBtn.classList.toggle('active', probeInput[1] > 0);
-    });
+    function infoJoin(a, b) {
+      return [a[0 | 0] | b[0 | 0], a[1] | b[1]];
+    }
 
-    toggleTernaryBtn.addEventListener('click', () => {
-      useTernary = !useTernary;
-      toggleTernaryBtn.textContent = useTernary ? 'Weights: Ternary {-1,0,+1}' : 'Weights: Q8.8 Smooth';
-      toggleTernaryBtn.classList.toggle('active', useTernary);
-    });
+    function labelBelnap(state) {
+      const t = state[0 | 0];
+      const f = state[1];
+      if (t === 1 && f === 0) return 'ENTAILED (1,0)';
+      if (t === 0 && f === 1) return 'CONTRADICTED (0,1)';
+      if (t === 1 && f === 1) return 'CONFLICTED (1,1)';
+      return 'UNSUPPORTED (0,0)';
+    }
 
-    toggleAudioBtn.addEventListener('click', () => {
-      const on = chime.toggle();
-      toggleAudioBtn.textContent = on ? 'Chime: On' : 'Chime: Off';
-      toggleAudioBtn.classList.toggle('active', on);
-    });
-
-    resetBtn.addEventListener('click', () => {
-      seedCounter += 7;
-      lastSolvedState = false;
-      net.resetDeterministic(seedCounter);
-    });
-
-    function drawNetworkOverlay(evalResult) {
-      const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
-      const inPos = [{ x: 65, y: 165 }, { x: 65, y: 275 }];
-      const hidPos = [{ x: 165, y: 120 }, { x: 165, y: 220 }, { x: 165, y: 320 }];
-      const outPos = { x: 255, y: 220 };
-
-      // Draw subtle neural edges
-      for (let h = 0; h < 3; h++) {
-        for (let i = 0; i < 2; i++) {
-          const rawW = net.wIH[h * 2 + i];
-          const w = useTernary ? net.quantizeTernary(rawW) : rawW;
-          ctx.beginPath();
-          ctx.moveTo(inPos[i].x, inPos[i].y);
-          ctx.lineTo(hidPos[h].x, hidPos[h].y);
-          ctx.strokeStyle = w >= 0 ? 'rgba(111, 209, 181, 0.25)' : 'rgba(212, 154, 90, 0.25)';
-          ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(w) >> 6));
-          ctx.stroke();
-        }
-        const rawHO = net.wHO[h];
-        const wHO = useTernary ? net.quantizeTernary(rawHO) : rawHO;
-        ctx.beginPath();
-        ctx.moveTo(hidPos[h].x, hidPos[h].y);
-        ctx.lineTo(outPos.x, outPos.y);
-        ctx.strokeStyle = wHO >= 0 ? 'rgba(111, 209, 181, 0.30)' : 'rgba(212, 154, 90, 0.30)';
-        ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(wHO) >> 6));
-        ctx.stroke();
+    // === 3. Balanced Ternary & Q8.8 Integer Network ===
+    class TernaryNet {
+      constructor() {
+        this.wIH = new Int32Array(6);
+        this.bH = new Int32Array(3);
+        this.wHO = new Int32Array(3);
+        this.bO = 0;
+        this.hiddenAct = new Int32Array(3);
+        this.outputAct = 0;
+        this.epoch = 0;
+        this.lr = 64;
+        this.resetDeterministic(42);
       }
 
-      // Draw neuron nodes with raw Q8.8 integer values
-      const drawNode = (x, y, val, label) => {
-        ctx.beginPath();
-        ctx.arc(x, y, 16, 0, Math.PI * 2);
-        ctx.fillStyle = '#12171c';
-        ctx.fill();
-        ctx.strokeStyle = palette.glow;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+      resetDeterministic(seed = 42) {
+        let s = seed | 0;
+        const nextInt = () => {
+          s = (s + 0x9e3779b9) | 0;
+          let t = Math.imul(s ^ (s >>> 16), 0x85ebca6b);
+          t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35);
+          return ((t ^ (t >>> 16)) % 256);
+        };
 
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = '10px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(val), x, y + 3);
+        for (let i = 0; i < 6; i++) this.wIH[i] = nextInt();
+        for (let i = 0; i < 3; i++) {
+          this.bH[i] = 0;
+          this.wHO[i] = nextInt();
+        }
+        this.bO = 0;
+        this.epoch = 0;
+      }
 
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(label, x, y - 22);
-      };
+      quantizeTernary(wQ8) {
+        if (wQ8 > 85) return ONE;
+        if (wQ8 < -85) return -ONE;
+        return 0;
+      }
 
-      inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput[i], `In${i}`));
-      hidPos.forEach((p, h) => drawNode(p.x, p.y, net.hiddenAct[h], `H${h}`));
-      drawNode(outPos.x, outPos.y, net.outputAct, 'Out');
+      forward(inputs, useTernary = false) {
+        for (let h = 0; h < 3; h++) {
+          let sum = this.bH[h];
+          for (let i = 0; i < 2; i++) {
+            const rawW = this.wIH[h * 2 + i];
+            const w = useTernary ? this.quantizeTernary(rawW) : rawW;
+            sum += mulFixed(inputs[i], w);
+          }
+          this.hiddenAct[h] = sigmoidFixed(sum);
+        }
+
+        let outSum = this.bO;
+        for (let h = 0; h < 3; h++) {
+          const rawW = this.wHO[h];
+          const w = useTernary ? this.quantizeTernary(rawW) : rawW;
+          outSum += mulFixed(this.hiddenAct[h], w);
+        }
+        this.outputAct = sigmoidFixed(outSum);
+        return this.outputAct;
+      }
+
+      trainEpoch(dataset) {
+        for (let s = 0; s < dataset.length; s++) {
+          const sample = dataset[s];
+          const pred = this.forward(sample.in, false);
+          const error = sample.out - pred;
+          const dOut = mulFixed(error, dSigmoidFixed(pred));
+
+          for (let h = 0; h < 3; h++) {
+            const dHidden = mulFixed(
+              mulFixed(dOut, this.wHO[h]),
+              dSigmoidFixed(this.hiddenAct[h])
+            );
+            this.wHO[h] = clampInt(
+              this.wHO[h] + mulFixed(this.lr, mulFixed(dOut, this.hiddenAct[h])),
+              -1024,
+              1024
+            );
+            for (let i = 0; i < 2; i++) {
+              const idx = h * 2 + i;
+              this.wIH[idx] = clampInt(
+                this.wIH[idx] + mulFixed(this.lr, mulFixed(dHidden, sample.in[i])),
+                -1024,
+                1024
+              );
+            }
+            this.bH[h] = clampInt(this.bH[h] + mulFixed(this.lr, dHidden), -1024, 1024);
+          }
+          this.bO = clampInt(this.bO + mulFixed(this.lr, dOut), -1024, 1024);
+        }
+        this.epoch++;
+      }
     }
 
+    // === 4. Logic Gates Catalog & Evaluator ===
+    const GATES_CATALOG = [
+      {
+        id: 'gate-01-conjunction',
+        title: 'Gate 01 — Joint Presence (AND)',
+        description: 'Requires both inputs active simultaneously to bloom.',
+        floraStyle: 'phyllotaxis',
+        isParadox: false,
+        dataset: [
+          { in: ZERO_PAIR, out: 0 },
+          { in: [0, ONE], out: 0 },
+          { in: [ONE, 0], out: 0 },
+          { in: [ONE, ONE], out: ONE }
+        ]
+      },
+      {
+        id: 'gate-02-disjunction',
+        title: 'Gate 02 — Open Receptivity (OR)',
+        description: 'Blooms when either input provides signal.',
+        floraStyle: 'rosette',
+        isParadox: false,
+        dataset: [
+          { in: ZERO_PAIR, out: 0 },
+          { in: [0, ONE], out: ONE },
+          { in: [ONE, 0], out: ONE },
+          { in: [ONE, ONE], out: ONE }
+        ]
+      },
 
+{
+id: 'gate-03-xor-synergy',
+title: 'Gate 03 — Contextual Synergy (XOR)',
+description: 'Single inputs tell you nothing alone; truth emerges only from their contrast.',
+floraStyle: 'dendrite',
+isParadox: false,
+dataset: [
+{ in: ZERO_PAIR, out: 0 },
+{ in: [0, ONE], out: ONE },
+{ in: [ONE, 0], out: ONE },
+{ in: [ONE, ONE], out: 0 }
+]
+},
+{
+id: 'gate-04-equivalence',
+title: 'Gate 04 — Harmonic Mirror (XNOR)',
+description: 'Converges when both inputs share the same state.',
+floraStyle: 'phyllotaxis',
+isParadox: false,
+dataset: [
+{ in: ZERO_PAIR, out: ONE },
+{ in: [0, ONE], out: 0 },
+{ in: [ONE, 0], out: 0 },
+{ in: [ONE, ONE], out: ONE }
+]
+},
+{
+id: 'gate-42-contradiction',
+title: 'Gate 42 — Scales of Anubis (Belnap Conflict)',
+description: 'Contains irreconcilable evidence ([1,0] -> 1 and [1,0] -> 0). Observe how the lattice holds tension without collapsing.',
+floraStyle: 'dendrite',
+isParadox: true,
+dataset: [
+{ in: ZERO_PAIR, out: 0 },
+{ in: [0, ONE], out: ONE },
+{ in: [ONE, 0], out: ONE },
+{ in: [ONE, 0], out: 0 }
+]
+}
+];
+const CONVERGENCE_TOLERANCE = 48;
+function evaluateGate(net, gate, useTernary = false) {
+let totalAbsError = 0;
+let latticeState = BELNAP.UNSUPPORTED;
+const rowResults = [];
+for (let i = 0; i < gate.dataset.length; i++) {
+const sample = gate.dataset[i];
+const pred = net.forward(sample.in, useTernary);
+const diff = sample.out - pred;
+const absErr = diff < 0 ? -diff : diff;
+totalAbsError += absErr;
+const matched = absErr <= CONVERGENCE_TOLERANCE;
+let rowBelnap = BELNAP.UNSUPPORTED;
+if (matched && sample.out > 128) {
+rowBelnap = BELNAP.ENTAILED;
+} else if (matched && sample.out <= 128) {
+rowBelnap = BELNAP.CONTRADICTED;
+} else if (!matched && gate.isParadox) {
+rowBelnap = BELNAP.CONFLICTED;
+}
+latticeState = infoJoin(latticeState, rowBelnap);
+rowResults.push({
+input: sample.in,
+target: sample.out,
+prediction: pred,
+absError: absErr,
+matched
+});
+}
+const meanError = (totalAbsError / gate.dataset.length) | 0;
+const solved = !gate.isParadox && meanError <= CONVERGENCE_TOLERANCE;
+if (gate.isParadox) {
+latticeState = BELNAP.CONFLICTED;
+} else if (solved) {
+latticeState = BELNAP.ENTAILED;
+}
+return {
+solved,
+meanError,
+belnapState: latticeState,
+belnapLabel: labelBelnap(latticeState),
+rows: rowResults
+};
+}
+// === 5. Botanical Morphogenesis Art & Palette ===
+function getBelnapPalette(belnapState, activationQ8) {
+const t = belnapState[0 | 0];
+const f = belnapState[1];
+const level = clampInt(activationQ8, 0, 255);
+if (t === 1 && f === 1) {
+return {
+primary: rgba(${180 + (level >> 2)}, ${120 + (level >> 3)}, 70, 0.78),
+secondary: 'rgba(220, 165, 95, 0.35)',
+glow: '#d49a5a'
+};
+}
+if (t === 1 && f === 0) {
+return {
+primary: rgba(${65 + (level >> 3)}, ${155 + (level >> 2)}, ${130 + (level >> 2)}, 0.82),
+secondary: 'rgba(120, 210, 185, 0.32)',
+glow: '#6fd1b5'
+};
+}
+if (t === 0 && f === 1) {
+return {
+primary: rgba(${85 + (level >> 3)}, ${115 + (level >> 3)}, ${185 + (level >> 2)}, 0.78),
+secondary: 'rgba(130, 155, 220, 0.30)',
+glow: '#839be0'
+};
+}
+return {
+primary: rgba(${110 + (level >> 3)}, ${125 + (level >> 3)}, ${135 + (level >> 3)}, 0.65),
+secondary: 'rgba(150, 165, 175, 0.22)',
+glow: '#94a3b8'
+};
+}
+const GOLDEN_ANGLE = 2.399963229728653;
+function drawPhyllotaxis(ctx, cx, cy, net, evalResult, style = 'phyllotaxis') {
+const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
+const h0 = clampInt(net.hiddenAct[0 | 0], 16, 256);
+const h1 = clampInt(net.hiddenAct[1], 16, 256);
+const h2 = clampInt(net.hiddenAct[2], 16, 256);
+const errorPenalty = clampInt(evalResult.meanError >> 1, 0, 96);
+const count = clampInt(144 - errorPenalty, 36, 144);
+const spread = style === 'rosette' ? 7.5 : 6.2;
+ctx.save();
+ctx.translate(cx, cy);
+const breathAngle = ((net.epoch % 1440) / 1440) * Math.PI * 2;
+ctx.rotate(breathAngle * 0.25);
+for (let n = 1; n <= count; n++) {
+const r = spread * (isqrt(n << 8) / 16);
+const theta = n * GOLDEN_ANGLE;
+const x = r * Math.cos(theta);
+const y = r * Math.sin(theta);
+const mod = (n % 3 === 0 ? h0 : n % 3 === 1 ? h1 : h2) >> 5;
+const petalRadius = Math.max(2, 2.5 + mod * 0.45);
+ctx.beginPath();
+if (style === 'rosette') {
+ctx.ellipse(x, y, petalRadius * 1.4, petalRadius * 0.7, theta, 0, Math.PI * 2);
+} else {
+ctx.arc(x, y, petalRadius, 0, Math.PI * 2);
+}
+ctx.fillStyle = n % 2 === 0 ? palette.primary : palette.secondary;
+ctx.fill();
+}
+ctx.restore();
+}
+function drawDendrites(ctx, cx, cy, net, evalResult) {
+const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
+const maxDepth = evalResult.solved ? 5 : 4;
+const spreadRad = 0.28 + (clampInt(net.hiddenAct[0 | 0], 0, 256) / 256) * 0.42;
+const twistRad = ((net.hiddenAct[1] - 128) / 256) * 0.25;
+const baseLen = 34 + (clampInt(net.outputAct, 0, 256) >> 3);
+ctx.save();
+ctx.translate(cx, cy);
+ctx.strokeStyle = palette.primary;
+ctx.lineCap = 'round';
+function branch(len, depth) {
+if (depth <= 0) return;
+ctx.lineWidth = Math.max(1, depth * 0.85);
+ctx.beginPath();
+ctx.moveTo(0, 0);
+ctx.lineTo(0, -len);
+ctx.stroke();
+ctx.translate(0, -len);
+ctx.save();
+ctx.rotate(-spreadRad + twistRad);
+branch(len * 0.72, depth - 1);
+ctx.restore();
+ctx.save();
+ctx.rotate(spreadRad + twistRad);
+branch(len * 0.72, depth - 1);
+ctx.restore();
+}
+for (let k = 0; k < 6; k++) {
+ctx.save();
+ctx.rotate((k * Math.PI) / 3);
+branch(baseLen, maxDepth);
+ctx.restore();
+}
+ctx.restore();
+}
+// === 6. QuantChime Web Audio Synthesizer ===
+const PENTATONIC_HZ = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+class QuantChime {
+constructor() {
+this.ctx = null;
+this.enabled = false;
+}
+toggle() {
+this.enabled = !this.enabled;
+if (this.enabled && !this.ctx) {
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+if (AudioCtx) this.ctx = new AudioCtx();
+}
+if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
+this.ctx.resume();
+}
+return this.enabled;
+}
+playResolution(outputQ8, isConflict = false) {
+if (!this.enabled || !this.ctx) return;
+const idx = clampInt(outputQ8 >> 5, 0, PENTATONIC_HZ.length - 1);
+const freq = isConflict ? PENTATONIC_HZ[idx] * 0.9438 : PENTATONIC_HZ[idx];
+const now = this.ctx.currentTime;
+const osc = this.ctx.createOscillator();
+const gain = this.ctx.createGain();
+osc.type = 'sine';
+osc.frequency.setValueAtTime(freq, now);
+gain.gain.setValueAtTime(0.0001, now);
+gain.gain.exponentialRampToValueAtTime(0.06, now + 0.08);
+gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+osc.connect(gain);
+gain.connect(this.ctx.destination);
+osc.start(now);
+osc.stop(now + 1.45);
+}
+}
+// === 7. Main Application Loop & UI ===
+const canvas = document.getElementById('gardenCanvas');
+const ctx = canvas.getContext('2d');
+const gateSelect = document.getElementById('gateSelect');
+const toggleInABtn = document.getElementById('toggleInA');
+const toggleInBBtn = document.getElementById('toggleInB');
+const toggleTernaryBtn = document.getElementById('toggleTernary');
+const toggleAudioBtn = document.getElementById('toggleAudio');
+const resetBtn = document.getElementById('resetBtn');
+const belnapStatus = document.getElementById('belnapStatus');
+const gateDesc = document.getElementById('gateDesc');
+const epochStatus = document.getElementById('epochStatus');
+const probeStatus = document.getElementById('probeStatus');
+const truthBody = document.getElementById('truthBody');
+const net = new TernaryNet();
+const chime = new QuantChime();
+let currentGate = GATES_CATALOG[2];
+let probeInput = [0 | 0, ONE];
+let useTernary = false;
+let seedCounter = 42;
+let lastSolvedState = false;
+GATES_CATALOG.forEach((gate, idx) => {
+const opt = document.createElement('option');
+opt.value = idx;
+opt.textContent = gate.title;
+if (gate.id === currentGate.id) opt.selected = true;
+gateSelect.appendChild(opt);
+});
+function selectGate(idx) {
+currentGate = GATES_CATALOG[idx];
+gateDesc.textContent = currentGate.description;
+lastSolvedState = false;
+net.resetDeterministic(seedCounter);
+}
+gateSelect.addEventListener('change', (e) => selectGate(Number(e.target.value)));
+toggleInABtn.addEventListener('click', () => {
+probeInput[0 | 0] = probeInput[0 | 0] === 0 ? ONE : 0;
+toggleInABtn.textContent = Input A: ${probeInput[0 | 0] ? 1 : 0};
+toggleInABtn.classList.toggle('active', probeInput[0 | 0] > 0);
+chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
+});
+toggleInBBtn.addEventListener('click', () => {
+probeInput[1] = probeInput[1] === 0 ? ONE : 0;
+toggleInBBtn.textContent = Input B: ${probeInput[1] ? 1 : 0};
+toggleInBBtn.classList.toggle('active', probeInput[1] > 0);
+chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
+});
+toggleTernaryBtn.addEventListener('click', () => {
+useTernary = !useTernary;
+toggleTernaryBtn.textContent = useTernary ? 'Weights: Ternary {-1,0,+1}' : 'Weights: Q8.8 Smooth';
+toggleTernaryBtn.classList.toggle('active', useTernary);
+});
+toggleAudioBtn.addEventListener('click', () => {
+const on = chime.toggle();
+toggleAudioBtn.textContent = on ? 'Chime: On' : 'Chime: Off';
+toggleAudioBtn.classList.toggle('active', on);
+if (on) chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
+});
+resetBtn.addEventListener('click', () => {
+seedCounter += 7;
+lastSolvedState = false;
+net.resetDeterministic(seedCounter);
+});
+function drawNetworkOverlay(evalResult) {
+const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
+const inPos = [{ x: 65, y: 165 }, { x: 65, y: 275 }];
+const hidPos = [{ x: 165, y: 120 }, { x: 165, y: 220 }, { x: 165, y: 320 }];
+const outPos = { x: 255, y: 220 };
+for (let h = 0; h < 3; h++) {
+for (let i = 0; i < 2; i++) {
+const rawW = net.wIH[h * 2 + i];
+const w = useTernary ? net.quantizeTernary(rawW) : rawW;
+ctx.beginPath();
+ctx.moveTo(inPos[i].x, inPos[i].y);
+ctx.lineTo(hidPos[h].x, hidPos[h].y);
+ctx.strokeStyle = w >= 0 ? 'rgba(111, 209, 181, 0.25)' : 'rgba(212, 154, 90, 0.25)';
+ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(w) >> 6));
+ctx.stroke();
+}
+const rawHO = net.wHO[h];
+const wHO = useTernary ? net.quantizeTernary(rawHO) : rawHO;
+ctx.beginPath();
+ctx.moveTo(hidPos[h].x, hidPos[h].y);
+ctx.lineTo(outPos.x, outPos.y);
+ctx.strokeStyle = wHO >= 0 ? 'rgba(111, 209, 181, 0.30)' : 'rgba(212, 154, 90, 0.30)';
+ctx.lineWidth = Math.max(1, Math.min(4, Math.abs(wHO) >> 6));
+ctx.stroke();
+}
+const drawNode = (x, y, val, label) => {
+ctx.beginPath();
+ctx.arc(x, y, 16, 0, Math.PI * 2);
+ctx.fillStyle = '#12171c';
+ctx.fill();
+ctx.strokeStyle = palette.glow;
+ctx.lineWidth = 1.5;
+ctx.stroke();
+ctx.fillStyle = '#e2e8f0';
+ctx.font = '10px monospace';
+ctx.textAlign = 'center';
+ctx.fillText(String(val), x, y + 3);
+ctx.fillStyle = '#94a3b8';
+ctx.fillText(label, x, y - 22);
+};
+inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput[i], In${i}));
+hidPos.forEach((p, h) => drawNode(p.x, p.y, net.hiddenAct[h], H${h}));
+drawNode(outPos.x, outPos.y, net.outputAct, 'Out');
+}
     function updateSidebar(evalResult) {
       belnapStatus.textContent = evalResult.belnapLabel;
       belnapStatus.className = 'stat-val ' + (evalResult.solved ? 'ok' : currentGate.isParadox ? 'conflict' : '');
       epochStatus.textContent = `Epoch: ${net.epoch} · Mean Err: ${evalResult.meanError}/256`;
-      probeStatus.textContent = `Probe [${probeInput[0] ? 1 : 0}, ${probeInput[1] ? 1 : 0}] → ${net.outputAct} / 256`;
+      probeStatus.textContent = `Probe [${probeInput[0 | 0] ? 1 : 0}, ${probeInput[1 | 0] ? 1 : 0}] → ${net.outputAct} / 256`;
 
       truthBody.innerHTML = evalResult.rows.map((r) => {
-        const inStr = `${r.input[0] ? 1 : 0},${r.input[1] ? 1 : 0}`;
+        const inStr = `${r.input[0 | 0] ? 1 : 0},${r.input[1 | 0] ? 1 : 0}`;
         const cls = r.matched ? 'ok' : 'conflict';
-        return `
-          <tr>
-            <td>${inStr}</td>
-            <td>${r.target}</td>
-            <td>${r.prediction}</td>
-            <td class="${cls}">${r.matched ? '✓' : '…'}</td>
-          </tr>
-        `;
+        return `<tr><td>${inStr}</td><td>${r.target}</td><td>${r.prediction}</td><td class="${cls}">${r.matched ? '✓' : '…'}</td></tr>`;
       }).join('');
     }
 
     function frame() {
-      // Train 8 integer epochs per frame until converged
       for (let i = 0; i < 8; i++) {
         net.trainEpoch(currentGate.dataset);
       }
@@ -342,7 +705,6 @@
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Render calming botanical art on the right side of the canvas
       const artCenterX = 435;
       const artCenterY = 220;
       if (currentGate.floraStyle === 'dendrite') {
@@ -351,7 +713,6 @@
         drawPhyllotaxis(ctx, artCenterX, artCenterY, net, evalResult, currentGate.floraStyle);
       }
 
-      // Render live integer neural network topology on the left
       drawNetworkOverlay(evalResult);
 
       if (net.epoch % 8 === 0) {
@@ -361,7 +722,6 @@
       requestAnimationFrame(frame);
     }
 
-    // Initialize UI
     toggleInBBtn.classList.add('active');
     toggleInBBtn.textContent = 'Input B: 1';
     gateDesc.textContent = currentGate.description;
