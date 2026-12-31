@@ -24,7 +24,7 @@ test('TernaryNet runs deterministically with integer-only outputs', () => {
   netB.resetDeterministic(99);
 
   const xorData = [
-    { in:, out: 0 },
+    { in: [0 | 0, 0 | 0], out: 0 },
     { in: [0, ONE], out: ONE },
     { in: [ONE, 0], out: ONE },
     { in: [ONE, ONE], out: 0 }
