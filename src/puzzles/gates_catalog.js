@@ -1,5 +1,7 @@
 import { ONE } from '../engine/fixed_math.js';
 
+const ZERO_PAIR = Object.freeze([0 | 0, 0 | 0]);
+
 export const GATES_CATALOG = [
   {
     id: 'gate-01-conjunction',
@@ -8,7 +10,7 @@ export const GATES_CATALOG = [
     floraStyle: 'phyllotaxis',
     isParadox: false,
     dataset: [
-      { in:, out: 0 },
+      { in: ZERO_PAIR, out: 0 },
       { in: [0, ONE], out: 0 },
       { in: [ONE, 0], out: 0 },
       { in: [ONE, ONE], out: ONE }
@@ -21,7 +23,7 @@ export const GATES_CATALOG = [
     floraStyle: 'rosette',
     isParadox: false,
     dataset: [
-      { in:, out: 0 },
+      { in: ZERO_PAIR, out: 0 },
       { in: [0, ONE], out: ONE },
       { in: [ONE, 0], out: ONE },
       { in: [ONE, ONE], out: ONE }
@@ -34,7 +36,7 @@ export const GATES_CATALOG = [
     floraStyle: 'dendrite',
     isParadox: false,
     dataset: [
-      { in:, out: 0 },
+      { in: ZERO_PAIR, out: 0 },
       { in: [0, ONE], out: ONE },
       { in: [ONE, 0], out: ONE },
       { in: [ONE, ONE], out: 0 }
@@ -47,7 +49,7 @@ export const GATES_CATALOG = [
     floraStyle: 'phyllotaxis',
     isParadox: false,
     dataset: [
-      { in:, out: ONE },
+      { in: ZERO_PAIR, out: ONE },
       { in: [0, ONE], out: 0 },
       { in: [ONE, 0], out: 0 },
       { in: [ONE, ONE], out: ONE }
@@ -60,7 +62,7 @@ export const GATES_CATALOG = [
     floraStyle: 'dendrite',
     isParadox: true,
     dataset: [
-      { in:, out: 0 },
+      { in: ZERO_PAIR, out: 0 },
       { in: [0, ONE], out: ONE },
       { in: [ONE, 0], out: ONE },
       { in: [ONE, 0], out: 0 }
