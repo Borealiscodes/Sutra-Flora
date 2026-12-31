@@ -10,7 +10,8 @@ export class TernaryNet {
     this.hiddenAct = new Int32Array(3);
     this.outputAct = 0;
     this.epoch = 0;
-    this.lr = 64;                        // 0.25 in Q8.8
+    this.lr = 160;                       // 0.625 in Q8.8 to overcome >> 8 gradient truncation
+
 
     this.resetDeterministic(42);
   }
