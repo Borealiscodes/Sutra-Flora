@@ -67,4 +67,3 @@ export const GATES_CATALOG = [
     ]
   }
 ];
-
