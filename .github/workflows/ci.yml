@@ -1,0 +1,32 @@
+name: Zero-Float CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run zero-float & Belnap test suite
+        run: node --test tests/*.mjs
+
+      - name: Verify index.html structure
+        run: |
+          node -e '
+            import fs from "node:fs";
+            const html = fs.readFileSync("index.html", "utf8");
+            if (!html.includes("</html>") || !html.includes("</script>")) {
+              throw new Error("index.html is missing closing tags");
+            }
+          '
