@@ -8,7 +8,7 @@ import { TernaryNet } from '../src/engine/ternary_net.js';
 test('Q8.8 fixed-point arithmetic stays strictly integer', () => {
   assert.equal(ONE, 256);
   assert.equal(HALF, 128);
-  assert.equal(mulFixed(HALF, HALF), 64); // 0.5 * 0.5 = 0.25 (64/256)
+  assert.equal(mulFixed(HALF, HALF), 64);
   assert.equal(sigmoidFixed(0), HALF);
   assert.equal(sigmoidFixed(-2000), 0);
   assert.equal(sigmoidFixed(2000), ONE);
@@ -50,7 +50,6 @@ test('Static FP_OPS = 0 audit on src/engine/', () => {
 
   for (const file of files) {
     const raw = fs.readFileSync(path.join(engineDir, file), 'utf8');
-    // Strip single-line comments before scanning for decimal literals
     const codeOnly = raw.replace(/\/\/.*$/gm, '');
     assert.equal(
       /\b\d+\.\d+\b/.test(codeOnly),
