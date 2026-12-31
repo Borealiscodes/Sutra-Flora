@@ -1,6 +1,6 @@
 import { BELNAP, infoJoin, labelBelnap } from '../engine/belnap_lattice.js';
 
-const CONVERGENCE_TOLERANCE = 48; // ~0.18 in Q8.8
+const CONVERGENCE_TOLERANCE = 64; // 0.25 in Q8.8 (matches Belnap HIGH/LOW thresholds)
 
 export function evaluateGate(net, gate, useTernary = false) {
   let totalAbsError = 0;
