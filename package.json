@@ -1,0 +1,10 @@
+{
+  "name": "sutra-flora",
+  "version": "0.1.0",
+  "description": "Zero-float neural morphogenesis and four-valued logic garden on HTML5 Canvas.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.js"
+  },
+  "license": "MIT"
+}
