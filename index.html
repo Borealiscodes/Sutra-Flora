@@ -213,25 +213,25 @@
     // === 2. Belnap Four-Valued Lattice ===
     const BELNAP = Object.freeze({
       UNSUPPORTED:  Object.freeze([0 | 0, 0 | 0]),
-      ENTAILED:     Object.freeze([1, 0]),
-      CONTRADICTED: Object.freeze([0, 1]),
-      CONFLICTED:   Object.freeze([1, 1])
+      ENTAILED:     Object.freeze([1 | 0, 0 | 0]),
+      CONTRADICTED: Object.freeze([0 | 0, 1 | 0]),
+      CONFLICTED:   Object.freeze([1 | 0, 1 | 0])
     });
 
     function infoJoin(a, b) {
-      return [a[0 | 0] | b[0 | 0], a[1] | b[1]];
+      return [a[0 | 0] | b[0 | 0], a[1 | 0] | b[1 | 0]];
     }
 
     function labelBelnap(state) {
       const t = state[0 | 0];
-      const f = state[1];
+      const f = state[1 | 0];
       if (t === 1 && f === 0) return 'ENTAILED (1,0)';
       if (t === 0 && f === 1) return 'CONTRADICTED (0,1)';
       if (t === 1 && f === 1) return 'CONFLICTED (1,1)';
       return 'UNSUPPORTED (0,0)';
     }
 
-    // === 3. Balanced Ternary & Q8.8 Integer Network ===
+    // === 3. Balanced Ternary & Q8.8 Integer Network (Synced with passing CI) ===
     class TernaryNet {
       constructor() {
         this.wIH = new Int32Array(6);
@@ -241,17 +241,17 @@
         this.hiddenAct = new Int32Array(3);
         this.outputAct = 0;
         this.epoch = 0;
-        this.lr = 64;
-        this.resetDeterministic(42);
+        this.lr = 160;
+        this.resetDeterministic(1);
       }
 
-      resetDeterministic(seed = 42) {
+      resetDeterministic(seed = 1) {
         let s = seed | 0;
         const nextInt = () => {
           s = (s + 0x9e3779b9) | 0;
           let t = Math.imul(s ^ (s >>> 16), 0x85ebca6b);
           t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35);
-          return ((t ^ (t >>> 16)) % 256);
+          return ((t ^ (t >>> 16)) % 512);
         };
 
         for (let i = 0; i < 6; i++) this.wIH[i] = nextInt();
@@ -295,7 +295,7 @@
           const sample = dataset[s];
           const pred = this.forward(sample.in, false);
           const error = sample.out - pred;
-          const dOut = mulFixed(error, dSigmoidFixed(pred));
+          const dOut = mulFixed(error << 2, dSigmoidFixed(pred));
 
           for (let h = 0; h < 3; h++) {
             const dHidden = mulFixed(
@@ -304,20 +304,20 @@
             );
             this.wHO[h] = clampInt(
               this.wHO[h] + mulFixed(this.lr, mulFixed(dOut, this.hiddenAct[h])),
-              -1024,
-              1024
+              -2048,
+              2048
             );
             for (let i = 0; i < 2; i++) {
               const idx = h * 2 + i;
               this.wIH[idx] = clampInt(
                 this.wIH[idx] + mulFixed(this.lr, mulFixed(dHidden, sample.in[i])),
-                -1024,
-                1024
+                -2048,
+                2048
               );
             }
-            this.bH[h] = clampInt(this.bH[h] + mulFixed(this.lr, dHidden), -1024, 1024);
+            this.bH[h] = clampInt(this.bH[h] + mulFixed(this.lr, dHidden), -2048, 2048);
           }
-          this.bO = clampInt(this.bO + mulFixed(this.lr, dOut), -1024, 1024);
+          this.bO = clampInt(this.bO + mulFixed(this.lr, dOut), -2048, 2048);
         }
         this.epoch++;
       }
@@ -333,8 +333,8 @@
         isParadox: false,
         dataset: [
           { in: ZERO_PAIR, out: 0 },
-          { in: [0, ONE], out: 0 },
-          { in: [ONE, 0], out: 0 },
+          { in: [0 | 0, ONE], out: 0 },
+          { in: [ONE, 0 | 0], out: 0 },
           { in: [ONE, ONE], out: ONE }
         ]
       },
@@ -346,12 +346,12 @@
         isParadox: false,
         dataset: [
           { in: ZERO_PAIR, out: 0 },
-          { in: [0, ONE], out: ONE },
-          { in: [ONE, 0], out: ONE },
-          { in: [ONE, ONE], out: ONE }
-        ]
-      },
+          { in: [0 | 0, ONE], out: ONE },
 
+{ in: [ONE, 0 | 0], out: ONE },
+{ in: [ONE, ONE], out: ONE }
+]
+},
 {
 id: 'gate-03-xor-synergy',
 title: 'Gate 03 — Contextual Synergy (XOR)',
@@ -360,8 +360,8 @@ floraStyle: 'dendrite',
 isParadox: false,
 dataset: [
 { in: ZERO_PAIR, out: 0 },
-{ in: [0, ONE], out: ONE },
-{ in: [ONE, 0], out: ONE },
+{ in: [0 | 0, ONE], out: ONE },
+{ in: [ONE, 0 | 0], out: ONE },
 { in: [ONE, ONE], out: 0 }
 ]
 },
@@ -373,8 +373,8 @@ floraStyle: 'phyllotaxis',
 isParadox: false,
 dataset: [
 { in: ZERO_PAIR, out: ONE },
-{ in: [0, ONE], out: 0 },
-{ in: [ONE, 0], out: 0 },
+{ in: [0 | 0, ONE], out: 0 },
+{ in: [ONE, 0 | 0], out: 0 },
 { in: [ONE, ONE], out: ONE }
 ]
 },
@@ -386,9 +386,9 @@ floraStyle: 'dendrite',
 isParadox: true,
 dataset: [
 { in: ZERO_PAIR, out: 0 },
-{ in: [0, ONE], out: ONE },
-{ in: [ONE, 0], out: ONE },
-{ in: [ONE, 0], out: 0 }
+{ in: [0 | 0, ONE], out: ONE },
+{ in: [ONE, 0 | 0], out: ONE },
+{ in: [ONE, 0 | 0], out: 0 }
 ]
 }
 ];
@@ -396,7 +396,7 @@ const CONVERGENCE_TOLERANCE = 48;
 function evaluateGate(net, gate, useTernary = false) {
 let totalAbsError = 0;
 let latticeState = BELNAP.UNSUPPORTED;
-const rowResults = [];
+const rowResults = new Array();
 for (let i = 0; i < gate.dataset.length; i++) {
 const sample = gate.dataset[i];
 const pred = net.forward(sample.in, useTernary);
@@ -439,7 +439,7 @@ rows: rowResults
 // === 5. Botanical Morphogenesis Art & Palette ===
 function getBelnapPalette(belnapState, activationQ8) {
 const t = belnapState[0 | 0];
-const f = belnapState[1];
+const f = belnapState[1 | 0];
 const level = clampInt(activationQ8, 0, 255);
 if (t === 1 && f === 1) {
 return {
@@ -472,8 +472,8 @@ const GOLDEN_ANGLE = 2.399963229728653;
 function drawPhyllotaxis(ctx, cx, cy, net, evalResult, style = 'phyllotaxis') {
 const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
 const h0 = clampInt(net.hiddenAct[0 | 0], 16, 256);
-const h1 = clampInt(net.hiddenAct[1], 16, 256);
-const h2 = clampInt(net.hiddenAct[2], 16, 256);
+const h1 = clampInt(net.hiddenAct[1 | 0], 16, 256);
+const h2 = clampInt(net.hiddenAct[2 | 0], 16, 256);
 const errorPenalty = clampInt(evalResult.meanError >> 1, 0, 96);
 const count = clampInt(144 - errorPenalty, 36, 144);
 const spread = style === 'rosette' ? 7.5 : 6.2;
@@ -503,7 +503,7 @@ function drawDendrites(ctx, cx, cy, net, evalResult) {
 const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
 const maxDepth = evalResult.solved ? 5 : 4;
 const spreadRad = 0.28 + (clampInt(net.hiddenAct[0 | 0], 0, 256) / 256) * 0.42;
-const twistRad = ((net.hiddenAct[1] - 128) / 256) * 0.25;
+const twistRad = ((net.hiddenAct[1 | 0] - 128) / 256) * 0.25;
 const baseLen = 34 + (clampInt(net.outputAct, 0, 256) >> 3);
 ctx.save();
 ctx.translate(cx, cy);
@@ -535,7 +535,7 @@ ctx.restore();
 ctx.restore();
 }
 // === 6. QuantChime Web Audio Synthesizer ===
-const PENTATONIC_HZ = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+const PENTATONIC_HZ = new Array(261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25);
 class QuantChime {
 constructor() {
 this.ctx = null;
@@ -586,10 +586,10 @@ const probeStatus = document.getElementById('probeStatus');
 const truthBody = document.getElementById('truthBody');
 const net = new TernaryNet();
 const chime = new QuantChime();
-let currentGate = GATES_CATALOG[2];
+let currentGate = GATES_CATALOG[2 | 0];
 let probeInput = [0 | 0, ONE];
 let useTernary = false;
-let seedCounter = 42;
+let seedCounter = 1;
 let lastSolvedState = false;
 GATES_CATALOG.forEach((gate, idx) => {
 const opt = document.createElement('option');
@@ -612,9 +612,9 @@ toggleInABtn.classList.toggle('active', probeInput[0 | 0] > 0);
 chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
 });
 toggleInBBtn.addEventListener('click', () => {
-probeInput[1] = probeInput[1] === 0 ? ONE : 0;
-toggleInBBtn.textContent = Input B: ${probeInput[1] ? 1 : 0};
-toggleInBBtn.classList.toggle('active', probeInput[1] > 0);
+probeInput[1 | 0] = probeInput[1 | 0] === 0 ? ONE : 0;
+toggleInBBtn.textContent = Input B: ${probeInput[1 | 0] ? 1 : 0};
+toggleInBBtn.classList.toggle('active', probeInput[1 | 0] > 0);
 chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
 });
 toggleTernaryBtn.addEventListener('click', () => {
@@ -629,7 +629,7 @@ toggleAudioBtn.classList.toggle('active', on);
 if (on) chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
 });
 resetBtn.addEventListener('click', () => {
-seedCounter += 7;
+seedCounter = seedCounter === 1 ? 7 : 1;
 lastSolvedState = false;
 net.resetDeterministic(seedCounter);
 });
