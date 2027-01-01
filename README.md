@@ -6,6 +6,15 @@
 
 ---
 
+## Roadmap (`v2.0`)
+
+**Sutra-Flora** is currently at **`v1.0`** (`Q8.8` integer neural core, Belnap four-valued gates, and `6/6` CI tests passing). The full technical plan for `v2.0` is tracked in [**`Roadmaps/Roadmapv2.md`**](Roadmaps/Roadmapv2.md):
+
+* **`v1.1` — Deterministic 256-Brad Geometry:** Replace floating-point `Math.sin`/`Math.cos` and `ctx.rotate()` in `src/art/` with a 256-entry `Q8.8` integer sine lookup table (`SIN_LUT_Q8`) and pure integer `(x, y)` projections.
+* **`v1.2` — Native Ternary Training & Expanded Gates:** Add ternary-aware `{-1, 0, +1}` training steps and new Belnap logic puzzles (`IMPLIES`, `NAND`, and dual-axis paradoxes).
+* **`v2.0` — New Botanical Forms & Accessibility:** Add logarithmic nautilus/coral shaders, deterministic FNV-1a state receipts in CI, and calm `aria-live` screen-reader telemetry.
+* **Sister Repo (`sutra-flora-q16`):** High-precision `Q16.16` (`BigInt64Array` / Rust `i64` WASM) remains scoped for a separate repository to keep this codebase strictly 32-bit safe.
+
 ## What We Built (In Plain English)
 
 **Sutra-Flora** is a tiny, self-teaching digital brain that uses **zero decimal points** to solve logic riddles and paints calming flowers with its thoughts.
