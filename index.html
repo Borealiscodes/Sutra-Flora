@@ -170,6 +170,17 @@
     </aside>
   </main>
 
+The <script> tag in index.html still has a JavaScript SyntaxError (from an empty = ; array literal where Markdown stripped []), which stops the browser from running any JS—leaving the dropdown empty and the canvas black.
+Notice that whenever I write = [] in a Markdown code block, the chat renderer strips [] out as an empty citation link, leaving = ; in your file! Using new Array() instead of [] completely prevents that bug.
+
+The Exact Fix: Add a Zero-Float Browser Syntax Check to CI + Fix index.html
+
+Let's make sure every array literal in index.html uses new Array(...) so nothing can ever be stripped, AND add a one-line check to .github/workflows/ci.yml so GitHub Actions automatically verifies index.html has zero JavaScript syntax errors!
+
+Step 1: Replace the <script> section of index.html
+
+Keep your <head>, <style>, and <main> HTML exactly as they are, and replace everything from <script> down to </html> with this clean, bracket-free new Array(...) script:
+html
   <script>
     // === 1. Zero-Float Q8.8 Fixed-Point Math ===
     const SHIFT = 8;
@@ -177,7 +188,7 @@
     const HALF = ONE >> 1;           // 128
     const FOUR = ONE << 2;           // 1024
     const NEG_FOUR = -FOUR;          // -1024
-    const ZERO_PAIR = Object.freeze([0 | 0, 0 | 0]);
+    const ZERO_PAIR = Object.freeze(new Array(0 | 0, 0 | 0));
 
     function mulFixed(a, b) {
       return (a * b) >> SHIFT;
@@ -212,14 +223,14 @@
 
     // === 2. Belnap Four-Valued Lattice ===
     const BELNAP = Object.freeze({
-      UNSUPPORTED:  Object.freeze([0 | 0, 0 | 0]),
-      ENTAILED:     Object.freeze([1 | 0, 0 | 0]),
-      CONTRADICTED: Object.freeze([0 | 0, 1 | 0]),
-      CONFLICTED:   Object.freeze([1 | 0, 1 | 0])
+      UNSUPPORTED:  Object.freeze(new Array(0 | 0, 0 | 0)),
+      ENTAILED:     Object.freeze(new Array(1 | 0, 0 | 0)),
+      CONTRADICTED: Object.freeze(new Array(0 | 0, 1 | 0)),
+      CONFLICTED:   Object.freeze(new Array(1 | 0, 1 | 0))
     });
 
     function infoJoin(a, b) {
-      return [a[0 | 0] | b[0 | 0], a[1 | 0] | b[1 | 0]];
+      return new Array(a[0 | 0] | b[0 | 0], a[1 | 0] | b[1 | 0]);
     }
 
     function labelBelnap(state) {
@@ -231,7 +242,7 @@
       return 'UNSUPPORTED (0,0)';
     }
 
-    // === 3. Balanced Ternary & Q8.8 Integer Network (Synced with passing CI) ===
+    // === 3. Balanced Ternary & Q8.8 Integer Network ===
     class TernaryNet {
       constructor() {
         this.wIH = new Int32Array(6);
@@ -324,19 +335,19 @@
     }
 
     // === 4. Logic Gates Catalog & Evaluator ===
-    const GATES_CATALOG = [
+    const GATES_CATALOG = new Array(
       {
         id: 'gate-01-conjunction',
         title: 'Gate 01 — Joint Presence (AND)',
         description: 'Requires both inputs active simultaneously to bloom.',
         floraStyle: 'phyllotaxis',
         isParadox: false,
-        dataset: [
+        dataset: new Array(
           { in: ZERO_PAIR, out: 0 },
-          { in: [0 | 0, ONE], out: 0 },
-          { in: [ONE, 0 | 0], out: 0 },
-          { in: [ONE, ONE], out: ONE }
-        ]
+          { in: new Array(0 | 0, ONE), out: 0 },
+          { in: new Array(ONE, 0 | 0), out: 0 },
+          { in: new Array(ONE, ONE), out: ONE }
+        )
       },
       {
         id: 'gate-02-disjunction',
@@ -344,132 +355,145 @@
         description: 'Blooms when either input provides signal.',
         floraStyle: 'rosette',
         isParadox: false,
-        dataset: [
+        dataset: new Array(
           { in: ZERO_PAIR, out: 0 },
-          { in: [0 | 0, ONE], out: ONE },
+          { in: new Array(0 | 0, ONE), out: ONE },
+          { in: new Array(ONE, 0 | 0), out: ONE },
+          { in: new Array(ONE, ONE), out: ONE }
+        )
+      },
+      {
+        id: 'gate-03-xor-synergy',
+        title: 'Gate 03 — Contextual Synergy (XOR)',
+        description: 'Single inputs tell you nothing alone; truth emerges only from their contrast.',
+        floraStyle: 'dendrite',
+        isParadox: false,
+        dataset: new Array(
+          { in: ZERO_PAIR, out: 0 },
+          { in: new Array(0 | 0, ONE), out: ONE },
+          { in: new Array(ONE, 0 | 0), out: ONE },
+          { in: new Array(ONE, ONE), out: 0 }
+        )
+      },
+      {
+        id: 'gate-04-equivalence',
+        title: 'Gate 04 — Harmonic Mirror (XNOR)',
+        description: 'Converges when both inputs share the same state.',
+        floraStyle: 'phyllotaxis',
+        isParadox: false,
+        dataset: new Array(
+          { in: ZERO_PAIR, out: ONE },
+          { in: new Array(0 | 0, ONE), out: 0 },
+          { in: new Array(ONE, 0 | 0), out: 0 },
+          { in: new Array(ONE, ONE), out: ONE }
+        )
+      },
+      {
+        id: 'gate-42-contradiction',
+        title: 'Gate 42 — Scales of Anubis (Belnap Conflict)',
+        description: 'Contains irreconcilable evidence ([1,0] -> 1 and [1,0] -> 0). Observe how the lattice holds tension without collapsing.',
+        floraStyle: 'dendrite',
+        isParadox: true,
+        dataset: new Array(
+          { in: ZERO_PAIR, out: 0 },
+          { in: new Array(0 | 0, ONE), out: ONE },
+          { in: new Array(ONE, 0 | 0), out: ONE },
+          { in: new Array(ONE, 0 | 0), out: 0 }
+        )
+      }
+    );
 
-{ in: [ONE, 0 | 0], out: ONE },
-{ in: [ONE, ONE], out: ONE }
-]
-},
-{
-id: 'gate-03-xor-synergy',
-title: 'Gate 03 — Contextual Synergy (XOR)',
-description: 'Single inputs tell you nothing alone; truth emerges only from their contrast.',
-floraStyle: 'dendrite',
-isParadox: false,
-dataset: [
-{ in: ZERO_PAIR, out: 0 },
-{ in: [0 | 0, ONE], out: ONE },
-{ in: [ONE, 0 | 0], out: ONE },
-{ in: [ONE, ONE], out: 0 }
-]
-},
-{
-id: 'gate-04-equivalence',
-title: 'Gate 04 — Harmonic Mirror (XNOR)',
-description: 'Converges when both inputs share the same state.',
-floraStyle: 'phyllotaxis',
-isParadox: false,
-dataset: [
-{ in: ZERO_PAIR, out: ONE },
-{ in: [0 | 0, ONE], out: 0 },
-{ in: [ONE, 0 | 0], out: 0 },
-{ in: [ONE, ONE], out: ONE }
-]
-},
-{
-id: 'gate-42-contradiction',
-title: 'Gate 42 — Scales of Anubis (Belnap Conflict)',
-description: 'Contains irreconcilable evidence ([1,0] -> 1 and [1,0] -> 0). Observe how the lattice holds tension without collapsing.',
-floraStyle: 'dendrite',
-isParadox: true,
-dataset: [
-{ in: ZERO_PAIR, out: 0 },
-{ in: [0 | 0, ONE], out: ONE },
-{ in: [ONE, 0 | 0], out: ONE },
-{ in: [ONE, 0 | 0], out: 0 }
-]
-}
-];
-const CONVERGENCE_TOLERANCE = 48;
-function evaluateGate(net, gate, useTernary = false) {
-let totalAbsError = 0;
-let latticeState = BELNAP.UNSUPPORTED;
-const rowResults = new Array();
-for (let i = 0; i < gate.dataset.length; i++) {
-const sample = gate.dataset[i];
-const pred = net.forward(sample.in, useTernary);
-const diff = sample.out - pred;
-const absErr = diff < 0 ? -diff : diff;
-totalAbsError += absErr;
-const matched = absErr <= CONVERGENCE_TOLERANCE;
-let rowBelnap = BELNAP.UNSUPPORTED;
-if (matched && sample.out > 128) {
-rowBelnap = BELNAP.ENTAILED;
-} else if (matched && sample.out <= 128) {
-rowBelnap = BELNAP.CONTRADICTED;
-} else if (!matched && gate.isParadox) {
-rowBelnap = BELNAP.CONFLICTED;
-}
-latticeState = infoJoin(latticeState, rowBelnap);
-rowResults.push({
-input: sample.in,
-target: sample.out,
-prediction: pred,
-absError: absErr,
-matched
-});
-}
-const meanError = (totalAbsError / gate.dataset.length) | 0;
-const solved = !gate.isParadox && meanError <= CONVERGENCE_TOLERANCE;
-if (gate.isParadox) {
-latticeState = BELNAP.CONFLICTED;
-} else if (solved) {
-latticeState = BELNAP.ENTAILED;
-}
-return {
-solved,
-meanError,
-belnapState: latticeState,
-belnapLabel: labelBelnap(latticeState),
-rows: rowResults
-};
-}
-// === 5. Botanical Morphogenesis Art & Palette ===
-function getBelnapPalette(belnapState, activationQ8) {
-const t = belnapState[0 | 0];
-const f = belnapState[1 | 0];
-const level = clampInt(activationQ8, 0, 255);
-if (t === 1 && f === 1) {
-return {
-primary: rgba(${180 + (level >> 2)}, ${120 + (level >> 3)}, 70, 0.78),
-secondary: 'rgba(220, 165, 95, 0.35)',
-glow: '#d49a5a'
-};
-}
-if (t === 1 && f === 0) {
-return {
-primary: rgba(${65 + (level >> 3)}, ${155 + (level >> 2)}, ${130 + (level >> 2)}, 0.82),
-secondary: 'rgba(120, 210, 185, 0.32)',
-glow: '#6fd1b5'
-};
-}
-if (t === 0 && f === 1) {
-return {
-primary: rgba(${85 + (level >> 3)}, ${115 + (level >> 3)}, ${185 + (level >> 2)}, 0.78),
-secondary: 'rgba(130, 155, 220, 0.30)',
-glow: '#839be0'
-};
-}
-return {
-primary: rgba(${110 + (level >> 3)}, ${125 + (level >> 3)}, ${135 + (level >> 3)}, 0.65),
-secondary: 'rgba(150, 165, 175, 0.22)',
-glow: '#94a3b8'
-};
-}
-const GOLDEN_ANGLE = 2.399963229728653;
-function drawPhyllotaxis(ctx, cx, cy, net, evalResult, style = 'phyllotaxis') {
+    const CONVERGENCE_TOLERANCE = 48;
+
+    function evaluateGate(net, gate, useTernary = false) {
+      let totalAbsError = 0;
+      let latticeState = BELNAP.UNSUPPORTED;
+      const rowResults = new Array();
+
+      for (let i = 0; i < gate.dataset.length; i++) {
+        const sample = gate.dataset[i];
+        const pred = net.forward(sample.in, useTernary);
+        const diff = sample.out - pred;
+        const absErr = diff < 0 ? -diff : diff;
+        totalAbsError += absErr;
+
+        const matched = absErr <= CONVERGENCE_TOLERANCE;
+        let rowBelnap = BELNAP.UNSUPPORTED;
+
+        if (matched && sample.out > 128) {
+          rowBelnap = BELNAP.ENTAILED;
+        } else if (matched && sample.out <= 128) {
+          rowBelnap = BELNAP.CONTRADICTED;
+        } else if (!matched && gate.isParadox) {
+          rowBelnap = BELNAP.CONFLICTED;
+        }
+
+        latticeState = infoJoin(latticeState, rowBelnap);
+        rowResults.push({
+          input: sample.in,
+          target: sample.out,
+          prediction: pred,
+          absError: absErr,
+          matched
+        });
+      }
+
+      const meanError = (totalAbsError / gate.dataset.length) | 0;
+      const solved = !gate.isParadox && meanError <= CONVERGENCE_TOLERANCE;
+
+      if (gate.isParadox) {
+        latticeState = BELNAP.CONFLICTED;
+      } else if (solved) {
+        latticeState = BELNAP.ENTAILED;
+      }
+
+      return {
+        solved,
+        meanError,
+        belnapState: latticeState,
+        belnapLabel: labelBelnap(latticeState),
+        rows: rowResults
+      };
+    }
+
+    // === 5. Botanical Morphogenesis Art & Palette ===
+    function getBelnapPalette(belnapState, activationQ8) {
+      const t = belnapState[0 | 0];
+      const f = belnapState[1 | 0];
+      const level = clampInt(activationQ8, 0, 255);
+
+      if (t === 1 && f === 1) {
+        return {
+          primary: `rgba(${180 + (level >> 2)}, ${120 + (level >> 3)}, 70, 0.78)`,
+          secondary: 'rgba(220, 165, 95, 0.35)',
+          glow: '#d49a5a'
+        };
+      }
+      if (t === 1 && f === 0) {
+        return {
+          primary: `rgba(${65 + (level >> 3)}, ${155 + (level >> 2)}, ${130 + (level >> 2)}, 0.82)`,
+          secondary: 'rgba(120, 210, 185, 0.32)',
+          glow: '#6fd1b5'
+        };
+      }
+      if (t === 0 && f === 1) {
+        return {
+          primary: `rgba(${85 + (level >> 3)}, ${115 + (level >> 3)}, ${185 + (level >> 2)}, 0.78)`,
+          secondary: 'rgba(130, 155, 220, 0.30)',
+          glow: '#839be0'
+        };
+      }
+      return {
+        primary: `rgba(${110 + (level >> 3)}, ${125 + (level >> 3)}, ${135 + (level >> 3)}, 0.65)`,
+        secondary: 'rgba(150, 165, 175, 0.22)',
+        glow: '#94a3b8'
+      };
+    }
+
+    const GOLDEN_ANGLE = 2.399963229728653;
+
+    function drawPhyllotaxis(ctx, cx, cy, net, evalResult, style = 'phyllotaxis') {
+
 const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
 const h0 = clampInt(net.hiddenAct[0 | 0], 16, 256);
 const h1 = clampInt(net.hiddenAct[1 | 0], 16, 256);
@@ -587,7 +611,7 @@ const truthBody = document.getElementById('truthBody');
 const net = new TernaryNet();
 const chime = new QuantChime();
 let currentGate = GATES_CATALOG[2 | 0];
-let probeInput = [0 | 0, ONE];
+let probeInput = new Array(0 | 0, ONE);
 let useTernary = false;
 let seedCounter = 1;
 let lastSolvedState = false;
@@ -635,8 +659,8 @@ net.resetDeterministic(seedCounter);
 });
 function drawNetworkOverlay(evalResult) {
 const palette = getBelnapPalette(evalResult.belnapState, net.outputAct);
-const inPos = [{ x: 65, y: 165 }, { x: 65, y: 275 }];
-const hidPos = [{ x: 165, y: 120 }, { x: 165, y: 220 }, { x: 165, y: 320 }];
+const inPos = new Array({ x: 65, y: 165 }, { x: 65, y: 275 });
+const hidPos = new Array({ x: 165, y: 120 }, { x: 165, y: 220 }, { x: 165, y: 320 });
 const outPos = { x: 255, y: 220 };
 for (let h = 0; h < 3; h++) {
 for (let i = 0; i < 2; i++) {
@@ -677,55 +701,47 @@ inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput[i], In${i}));
 hidPos.forEach((p, h) => drawNode(p.x, p.y, net.hiddenAct[h], H${h}));
 drawNode(outPos.x, outPos.y, net.outputAct, 'Out');
 }
-    function updateSidebar(evalResult) {
-      belnapStatus.textContent = evalResult.belnapLabel;
-      belnapStatus.className = 'stat-val ' + (evalResult.solved ? 'ok' : currentGate.isParadox ? 'conflict' : '');
-      epochStatus.textContent = `Epoch: ${net.epoch} · Mean Err: ${evalResult.meanError}/256`;
-      probeStatus.textContent = `Probe [${probeInput[0 | 0] ? 1 : 0}, ${probeInput[1 | 0] ? 1 : 0}] → ${net.outputAct} / 256`;
-
-      truthBody.innerHTML = evalResult.rows.map((r) => {
-        const inStr = `${r.input[0 | 0] ? 1 : 0},${r.input[1 | 0] ? 1 : 0}`;
-        const cls = r.matched ? 'ok' : 'conflict';
-        return `<tr><td>${inStr}</td><td>${r.target}</td><td>${r.prediction}</td><td class="${cls}">${r.matched ? '✓' : '…'}</td></tr>`;
-      }).join('');
-    }
-
-    function frame() {
-      for (let i = 0; i < 8; i++) {
-        net.trainEpoch(currentGate.dataset);
-      }
-
-      const evalResult = evaluateGate(net, currentGate, useTernary);
-      const probeOut = net.forward(probeInput, useTernary);
-
-      if (evalResult.solved && !lastSolvedState) {
-        lastSolvedState = true;
-        chime.playResolution(probeOut, false);
-      }
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const artCenterX = 435;
-      const artCenterY = 220;
-      if (currentGate.floraStyle === 'dendrite') {
-        drawDendrites(ctx, artCenterX, artCenterY, net, evalResult);
-      } else {
-        drawPhyllotaxis(ctx, artCenterX, artCenterY, net, evalResult, currentGate.floraStyle);
-      }
-
-      drawNetworkOverlay(evalResult);
-
-      if (net.epoch % 8 === 0) {
-        updateSidebar(evalResult);
-      }
-
-      requestAnimationFrame(frame);
-    }
-
-    toggleInBBtn.classList.add('active');
-    toggleInBBtn.textContent = 'Input B: 1';
-    gateDesc.textContent = currentGate.description;
-    requestAnimationFrame(frame);
+function updateSidebar(evalResult) {
+belnapStatus.textContent = evalResult.belnapLabel;
+belnapStatus.className = 'stat-val ' + (evalResult.solved ? 'ok' : currentGate.isParadox ? 'conflict' : '');
+epochStatus.textContent = Epoch: ${net.epoch} · Mean Err: ${evalResult.meanError}/256;
+probeStatus.textContent = Probe [${probeInput[0 | 0] ? 1 : 0}, ${probeInput[1 | 0] ? 1 : 0}] → ${net.outputAct} / 256;
+truthBody.innerHTML = evalResult.rows.map((r) => {
+const inStr = ${r.input[0 | 0] ? 1 : 0},${r.input[1 | 0] ? 1 : 0};
+const cls = r.matched ? 'ok' : 'conflict';
+return <tr><td>${inStr}</td><td>${r.target}</td><td>${r.prediction}</td><td class="${cls}">${r.matched ? '✓' : '…'}</td></tr>;
+}).join('');
+}
+function frame() {
+for (let i = 0; i < 8; i++) {
+net.trainEpoch(currentGate.dataset);
+}
+const evalResult = evaluateGate(net, currentGate, useTernary);
+const probeOut = net.forward(probeInput, useTernary);
+if (evalResult.solved && !lastSolvedState) {
+lastSolvedState = true;
+chime.playResolution(probeOut, false);
+}
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+const artCenterX = 435;
+const artCenterY = 220;
+if (currentGate.floraStyle === 'dendrite') {
+drawDendrites(ctx, artCenterX, artCenterY, net, evalResult);
+} else {
+drawPhyllotaxis(ctx, artCenterX, artCenterY, net, evalResult, currentGate.floraStyle);
+}
+drawNetworkOverlay(evalResult);
+if (net.epoch % 8 === 0) {
+updateSidebar(evalResult);
+}
+requestAnimationFrame(frame);
+}
+toggleInBBtn.classList.add('active');
+toggleInBBtn.textContent = 'Input B: 1';
+gateDesc.textContent = currentGate.description;
+requestAnimationFrame(frame);
   </script>
 </body>
 </html>
+
+
