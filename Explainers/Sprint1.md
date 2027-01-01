@@ -3,7 +3,7 @@
 > *"Did you know that right now, inside your browser, a tiny neural network is growing golden-angle flowers using ZERO decimal points?! Let's take a look!"*
 
 ---
-
+  
 ## 🔬 Experiment #1: Math Without Decimals (`FP_OPS = 0`)
 
 Normally, artificial intelligence runs on **floating-point numbers**—messy decimals like `0.375` or `0.00390625`. That takes heavy silicon hardware!
