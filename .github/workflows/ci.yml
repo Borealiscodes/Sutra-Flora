@@ -21,7 +21,7 @@ jobs:
       - name: Run zero-float & Belnap test suite
         run: node --test tests/*.mjs
 
-      - name: Verify index.html structure
+      - name: Verify index.html structure & JS syntax
         run: |
           node -e '
             import fs from "node:fs";
@@ -29,4 +29,8 @@ jobs:
             if (!html.includes("</html>") || !html.includes("</script>")) {
               throw new Error("index.html is missing closing tags");
             }
+            const match = html.match(/<script>([\s\S]*?)<\/script>/);
+            if (!match) throw new Error("No inline <script> found in index.html");
+            new Function(match.at(1));
           '
+
