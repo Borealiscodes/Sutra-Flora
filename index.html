@@ -447,27 +447,27 @@ const f = belnapState.at(1);
 const level = clampInt(activationQ8, 0, 255);
 if (t === 1 && f === 1) {
 return {
-primary: rgba(${180 + (level >> 2)}, ${120 + (level >> 3)}, 70, 0.78),
+primary: 'rgba(' + (180 + (level >> 2)) + ', ' + (120 + (level >> 3)) + ', 70, 0.78)',
 secondary: 'rgba(220, 165, 95, 0.35)',
 glow: '#d49a5a'
 };
 }
 if (t === 1 && f === 0) {
 return {
-primary: rgba(${65 + (level >> 3)}, ${155 + (level >> 2)}, ${130 + (level >> 2)}, 0.82),
+primary: 'rgba(' + (65 + (level >> 3)) + ', ' + (155 + (level >> 2)) + ', ' + (130 + (level >> 2)) + ', 0.82)',
 secondary: 'rgba(120, 210, 185, 0.32)',
 glow: '#6fd1b5'
 };
 }
 if (t === 0 && f === 1) {
 return {
-primary: rgba(${85 + (level >> 3)}, ${115 + (level >> 3)}, ${185 + (level >> 2)}, 0.78),
+primary: 'rgba(' + (85 + (level >> 3)) + ', ' + (115 + (level >> 3)) + ', ' + (185 + (level >> 2)) + ', 0.78)',
 secondary: 'rgba(130, 155, 220, 0.30)',
 glow: '#839be0'
 };
 }
 return {
-primary: rgba(${110 + (level >> 3)}, ${125 + (level >> 3)}, ${135 + (level >> 3)}, 0.65),
+primary: 'rgba(' + (110 + (level >> 3)) + ', ' + (125 + (level >> 3)) + ', ' + (135 + (level >> 3)) + ', 0.65)',
 secondary: 'rgba(150, 165, 175, 0.22)',
 glow: '#94a3b8'
 };
@@ -511,6 +511,7 @@ const twistRad = ((Atomics.load(net.hiddenAct, 1) - 128) / 256) * 0.25;
 const baseLen = 34 + (clampInt(net.outputAct, 0, 256) >> 3);
 ctx.save();
 ctx.translate(cx, cy);
+ctx.rotate(((net.epoch % 720) / 720) * Math.PI * 2);
 ctx.strokeStyle = palette.primary;
 ctx.lineCap = 'round';
 function branch(len, depth) {
@@ -613,14 +614,14 @@ gateSelect.addEventListener('change', (e) => selectGate(Number(e.target.value)))
 toggleInABtn.addEventListener('click', () => {
 const nextA = probeInput.at(0) === 0 ? ONE : 0;
 probeInput.splice(0, 1, nextA);
-toggleInABtn.textContent = Input A: ${nextA ? 1 : 0};
+toggleInABtn.textContent = 'Input A: ' + (nextA ? 1 : 0);
 toggleInABtn.classList.toggle('active', nextA > 0);
 chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
 });
 toggleInBBtn.addEventListener('click', () => {
 const nextB = probeInput.at(1) === 0 ? ONE : 0;
 probeInput.splice(1, 1, nextB);
-toggleInBBtn.textContent = Input B: ${nextB ? 1 : 0};
+toggleInBBtn.textContent = 'Input B: ' + (nextB ? 1 : 0);
 toggleInBBtn.classList.toggle('active', nextB > 0);
 chime.playResolution(net.forward(probeInput, useTernary), currentGate.isParadox);
 });
@@ -680,19 +681,19 @@ ctx.fillText(String(val), x, y + 3);
 ctx.fillStyle = '#94a3b8';
 ctx.fillText(label, x, y - 22);
 };
-inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput.at(i), In${i}));
-hidPos.forEach((p, h) => drawNode(p.x, p.y, Atomics.load(net.hiddenAct, h), H${h}));
+inPos.forEach((p, i) => drawNode(p.x, p.y, probeInput.at(i), 'In' + i));
+hidPos.forEach((p, h) => drawNode(p.x, p.y, Atomics.load(net.hiddenAct, h), 'H' + h));
 drawNode(outPos.x, outPos.y, net.outputAct, 'Out');
 }
 function updateSidebar(evalResult) {
 belnapStatus.textContent = evalResult.belnapLabel;
 belnapStatus.className = 'stat-val ' + (evalResult.solved ? 'ok' : currentGate.isParadox ? 'conflict' : '');
-epochStatus.textContent = Epoch: ${net.epoch} · Mean Err: ${evalResult.meanError}/256;
-probeStatus.textContent = Probe (${probeInput.at(0) ? 1 : 0}, ${probeInput.at(1) ? 1 : 0}) → ${net.outputAct} / 256;
+epochStatus.textContent = 'Epoch: ' + net.epoch + ' · Mean Err: ' + evalResult.meanError + '/256';
+probeStatus.textContent = 'Probe (' + (probeInput.at(0) ? 1 : 0) + ', ' + (probeInput.at(1) ? 1 : 0) + ') → ' + net.outputAct + ' / 256';
 truthBody.innerHTML = evalResult.rows.map((r) => {
-const inStr = ${r.input.at(0) ? 1 : 0},${r.input.at(1) ? 1 : 0};
+const inStr = (r.input.at(0) ? 1 : 0) + ',' + (r.input.at(1) ? 1 : 0);
 const cls = r.matched ? 'ok' : 'conflict';
-return <tr><td>${inStr}</td><td>${r.target}</td><td>${r.prediction}</td><td class="${cls}">${r.matched ? '✓' : '…'}</td></tr>;
+return '<tr><td>' + inStr + '</td><td>' + r.target + '</td><td>' + r.prediction + '</td><td class="' + cls + '">' + (r.matched ? '✓' : '…') + '</td></tr>';
 }).join('');
 }
 function frame() {
